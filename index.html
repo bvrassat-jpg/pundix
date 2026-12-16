@@ -5317,7 +5317,19 @@ function computeIndicators(candles) {
   };
 }
 
+// TA result saved in localStorage for 1h so a page reload doesn't call the
+// Worker again (taCache alone is in-memory and lost on every load). The
+// ↻ refresh button passes force=true and always fetches fresh.
+const TA_STORE_KEY = 'pundix_ta_cache_v1';
+const TA_STORE_TTL = 60 * 60 * 1000;
+
 async function runTA(force) {
+  if (!taCache && !force) {
+    try {
+      const stored = JSON.parse(localStorage.getItem(TA_STORE_KEY) || 'null');
+      if (stored && stored._ts && (Date.now() - stored._ts) < TA_STORE_TTL) taCache = stored;
+    } catch (e) { /* corrupt or unavailable storage: fetch fresh */ }
+  }
   if (taCache && !force) { renderTA(taCache); return taCache; }
   if (taPromise) return taPromise; // already running — await the SAME call instead of returning early
 
@@ -5389,6 +5401,7 @@ async function runTA(force) {
     parsed._ts = Date.now();
     parsed._ind = ind;
     taCache = parsed;
+    try { localStorage.setItem(TA_STORE_KEY, JSON.stringify(parsed)); } catch (e) { /* quota/private mode: in-memory only */ }
     renderTA(parsed);
     return taCache;
   } catch(e) {
