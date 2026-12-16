@@ -7160,16 +7160,23 @@ async function renderSignalStreakHeatmap() {
   if (!container) return;
   try {
     const [outcomesRaw, snapshots] = await Promise.all([
-      sbGet('week_outcomes?select=week_start,direction&order=week_start.asc&limit=8'),
+      // FIX (Dec 2026): this was order=asc&limit=8, which returns the FIRST 8
+      // weeks ever recorded (May-July 2026), not the most recent 8. Signals
+      // added or fixed since then showed "no data yet" despite months of
+      // snapshots. Fetch newest-first (9 rows, so dropping the still-open
+      // current week still leaves 8), then flip back to oldest-first so the
+      // dots read left-to-right in time order as before.
+      sbGet('week_outcomes?select=week_start,direction&order=week_start.desc&limit=9'),
       sbGet('signal_snapshots?select=week_start,signal_name,score,missing&order=week_start.asc')
     ]);
-    // FIX: same still-open-week contamination as loadSignalWeights() — a
-    // limit=8 fetch of the most recent weeks would otherwise include the
-    // current week's non-real outcome in the reliability percentages shown
-    // here.
+    // Exclude the still-open current week: its outcome isn't real yet and
+    // would otherwise contaminate the reliability percentages.
     const currentWeekMonday = getWeekStartDate(CURRENT_WEEK);
     // Same WEEK_STATUS fix as loadSignalWeights() — see comment there.
-    const outcomes = (outcomesRaw || []).filter(o => !(o.week_start === currentWeekMonday && WEEK_STATUS === 'open'));
+    const outcomes = (outcomesRaw || [])
+      .filter(o => !(o.week_start === currentWeekMonday && WEEK_STATUS === 'open'))
+      .slice(0, 8)
+      .reverse();
     if (!outcomes || outcomes.length < 2) {
       container.innerHTML = '<div style="font-family:var(--mono);font-size:9px;color:var(--text-dim);padding:8px 0;">Not enough resolved weeks yet to show reliability history.</div>';
       return;
