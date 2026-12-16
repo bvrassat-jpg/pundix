@@ -8266,10 +8266,13 @@ function closePlayerDrawer(e) {
   // Wait for FNG (fast), then build brief
   loadFNG().then(function() {
     loadSatoshiCommentary();
-    // Once TA finishes, rebuild brief with real Technical score (force refresh)
-    runTA().then(function() {
-      loadSatoshiCommentary(true);
-    }).catch(function(){});
+    // Run TA for the Technical panel. This used to force-rebuild the brief
+    // once TA finished, to pick up the real Technical score — but since v46
+    // buildCoreSignals() awaits runTA() itself, so every brief already has
+    // the real score. The forced rebuild bypassed the 4h brief cache and
+    // made every page load call the Satoshi Worker (twice on a cold load),
+    // re-saving snapshots and re-logging Satoshi's call each time.
+    runTA().catch(function(){});
   }).catch(function() {
     loadSatoshiCommentary();
   });
